@@ -1,40 +1,38 @@
-from passlib.context import CryptContext
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from app.models import User
-from app.schemas import SessionUser
-from fastapi import Request, HTTPException
+from app.database import get_db
+from app.schemas import LoginRequest
+from app.services.auth import authenticate_user
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+@router.post("/login")
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    user = authenticate_user(db, payload.username, payload.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Account is inactive")
+    request.session["user"] = {
+        "id": user.id,
+        "username": user.username,
+        "role": user.role.value,
+        "is_active": user.is_active,
+    }
+    return {"message": "Login successful", "role": user.role.value, "username": user.username}
 
 
-def authenticate_user(db: Session, username: str, password: str) -> User | None:
-    user = db.query(User).filter(User.username == username).first()
-    if not user or not verify_password(password, user.password_hash):
-        return None
-    return user
+@router.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return {"message": "Logged out"}
 
 
-def get_current_user(request: Request) -> SessionUser:
-    user_data = request.session.get("user")
-    if not user_data:
+@router.get("/me")
+def me(request: Request):
+    user = request.session.get("user")
+    if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return SessionUser(**user_data)
-
-
-def require_roles(*roles):
-    def checker(request: Request) -> SessionUser:
-        user = get_current_user(request)
-        if user.role not in roles:
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
-        if not user.is_active:
-            raise HTTPException(status_code=403, detail="Account is inactive")
-        return user
-    return checker
+    return user
