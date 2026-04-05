@@ -4,7 +4,9 @@ from app.models import User
 from app.schemas import SessionUser
 from fastapi import Request, HTTPException
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# Use a hashing scheme that supports long passwords safely.
+# bcrypt is limited to 72 bytes, which can crash when users submit longer secrets.
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
 
 def hash_password(password: str) -> str:

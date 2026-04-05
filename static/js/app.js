@@ -284,21 +284,26 @@ async function loadUsers() {
 }
 
 function openUserModal(id = null, role = "viewer", isActive = true) {
-  editingUserId = id;
+  editingUserId = null; // reset first
   document.getElementById("user-form-error").classList.add("hidden");
 
+  const credsGroup = document.getElementById("user-creds-group");
+  const passGroup = document.getElementById("user-pass-group");
+  const statusGroup = document.getElementById("user-status-group");
+
   if (id) {
+    editingUserId = id;
     document.getElementById("user-modal-title").textContent = "Edit User";
-    document.getElementById("user-creds-group").style.display = "none";
-    document.getElementById("user-pass-group").style.display = "none";
-    document.getElementById("user-status-group").style.display = "";
+    credsGroup.style.display = "none";
+    passGroup.style.display = "none";
+    statusGroup.style.display = "";
     document.getElementById("usr-role").value = role;
     document.getElementById("usr-active").value = String(isActive);
   } else {
     document.getElementById("user-modal-title").textContent = "Add User";
-    document.getElementById("user-creds-group").style.display = "";
-    document.getElementById("user-pass-group").style.display = "";
-    document.getElementById("user-status-group").style.display = "none";
+    credsGroup.style.display = "";
+    passGroup.style.display = "";
+    statusGroup.style.display = "none";
     document.getElementById("usr-username").value = "";
     document.getElementById("usr-password").value = "";
     document.getElementById("usr-role").value = "viewer";
@@ -323,11 +328,12 @@ async function saveUser() {
       const password = document.getElementById("usr-password").value;
       if (!username || username.length < 3) { showErr(err, "Username must be at least 3 characters."); return; }
       if (!password || password.length < 4) { showErr(err, "Password must be at least 4 characters."); return; }
-      await api("POST", "/api/users/", {
+      const payload = {
         username,
         password,
         role: document.getElementById("usr-role").value,
-      });
+      };
+      await api("POST", "/api/users/", payload);
     }
     closeModal("user-modal");
     loadUsers();
