@@ -46,7 +46,7 @@ class RecordUpdate(BaseModel):
     amount: Optional[float] = Field(None, gt=0)
     type: Optional[TypeEnum] = None
     category: Optional[str] = Field(None, min_length=1, max_length=100)
-    date: Optional[date] = None
+    date: Optional[date]
     notes: Optional[str] = None
 
 
